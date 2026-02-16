@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>算数レジェンド：割合のグラフ（難問）</title>
+    <style>
+        :root { --main: #6200ea; --hidden: #ff1744; --bg: #f5f5f5; --gold: #ffd700; --rainbow: linear-gradient(90deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #9400d3); }
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #111; color: white; text-align: center; margin: 0; overflow-x: hidden; }
+        .container { background: #222; max-width: 600px; margin: 20px auto; padding: 30px; border-radius: 30px; border: 5px solid #444; box-shadow: 0 0 20px rgba(255,255,255,0.1); position: relative; }
+        .hidden-mode { border-color: var(--hidden); box-shadow: 0 0 30px var(--hidden); }
+        
+        .q-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #444; padding-bottom: 10px; }
+        .q-tag { padding: 5px 15px; background: var(--main); border-radius: 20px; font-size: 0.8rem; }
+        .hidden-mode .q-tag { background: var(--hidden); }
+
+        .q-text { font-size: 1.2rem; font-weight: bold; line-height: 1.6; background: #333; padding: 20px; border-radius: 15px; min-height: 100px; display: flex; align-items: center; justify-content: center; margin-bottom: 25px; }
+        
+        .btn { padding: 16px; width: 100%; background: #444; color: white; border: none; border-radius: 50px; font-size: 1.1rem; cursor: pointer; font-weight: bold; margin-bottom: 12px; transition: 0.2s; box-shadow: 0 4px 0 #000; }
+        .btn:hover { background: #555; transform: scale(1.02); }
+        .btn:active { transform: translateY(4px); box-shadow: none; }
+
+        /* 特殊演出：FEVER画面 */
+        #fever-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: black; z-index: 9999; flex-direction: column; align-items: center; justify-content: center; }
+        .fever-text { font-size: 5rem; font-weight: 900; background: var(--rainbow); -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: flash 0.1s infinite; margin: 0; }
+        .fever-sub { font-size: 2rem; color: var(--gold); animation: shake 0.2s infinite; }
+        
+        @keyframes flash { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+        @keyframes shake { 0% { transform: translate(0,0); } 25% { transform: translate(5px,5px); } 50% { transform: translate(-5px,0); } 75% { transform: translate(0,-5px); } 100% { transform: translate(0,0); } }
+        .particle { position: absolute; width: 10px; height: 10px; background: var(--gold); border-radius: 50%; animation: float 3s infinite linear; }
+        @keyframes float { 0% { transform: translateY(100vh) rotate(0); } 100% { transform: translateY(-100vh) rotate(720deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container" id="main-area">
+    <div id="start-screen">
+        <h1 style="color:var(--gold); font-size:2rem;">👾 MONSTER PARK<br>LEGEND STAGE</h1>
+        <p>電卓を準備せよ！<br>パークの支配人として、複雑なデータを読み解け。</p>
+        <p style="color:#aaa;">STAGE 1: 10問サドンデス</p>
+        <button class="btn" style="background:var(--main);" onclick="initGame(1)">挑戦を開始する</button>
+    </div>
+
+    <div id="game-screen" style="display:none;">
+        <div class="q-header">
+            <span id="stage-name" style="font-weight:bold;">STAGE 1</span>
+            <span>残り <span id="q-remain">0</span>問</span>
+        </div>
+        <div id="q-category" class="q-tag"></div>
+        <div id="q-text" class="q-text"></div>
+        <div id="choices"></div>
+    </div>
+
+    <div id="unlock-screen" style="display:none;">
+        <h2 style="color:var(--hidden); font-size:2.5rem;">WARNING!</h2>
+        <p>STAGE 1 クリア...隠しステージが解放された。</p>
+        <p>ここからは更なる難問、15問連続正解が必要だ。</p>
+        <button class="btn" style="background:var(--hidden);" onclick="initGame(2)">隠しステージへ潜入</button>
+    </div>
+
+    <div id="failed-screen" style="display:none;">
+        <h2 style="color:#ff1744;">GAME OVER</h2>
+        <div id="fail-msg" style="margin-bottom:20px; background:#333; padding:15px; border-radius:10px; text-align:left;"></div>
+        <button class="btn" onclick="location.reload()">再起動（リトライ）</button>
+    </div>
+</div>
+
+<div id="fever-screen">
+    <p class="fever-text">極・合格</p>
+    <p class="fever-sub">🏆 MASTER OF GRAPH 🏆</p>
+    <div id="stars"></div>
+    <button class="btn" style="width:200px; margin-top:50px; background:white; color:black;" onclick="location.reload()">タイトルへ</button>
+</div>
+
+<script>
+// プロの視点：テスト頻出のひっかけを25問厳選（数値は教科書・テストから改変）
+const pool1 = [
+    { cat: "読み取り", q: "帯グラフで、項目Aが15%から始まり、55%で終わっています。項目Aは何%ですか？", c: ["55%", "40%", "15%", "70%"], a: 1, e: "終わりの目盛り(55)から始まりの目盛り(15)を引いて、40%が正解です！" },
+    { cat: "割合と数", q: "全体で450匹。ドラゴンの割合は22%です。ドラゴンは何匹いますか？（電卓OK！）", c: ["99匹", "22匹", "45匹", "100匹"], a: 0, e: "$450 \\times 0.22 = 99$匹になります。割合を小数にしてかけよう！" },
+    { cat: "構成割合", q: "火属性40%、水属性25%、風属性15%。残りの「その他」は何%？", c: ["10%", "20%", "30%", "40%"], a: 1, e: "全体(100%)から他を引きます。 $100 - (40+25+15) = 20$ です。" },
+    { cat: "相対比較", q: "パークA(200匹)の炎20%と、パークB(400匹)の炎10%。炎属性の数はどうなっていますか？", c: ["パークAが多い", "パークBが多い", "どちらも同じ"], a: 2, e: "Aは $200 \\times 0.2 = 40$、Bは $400 \\times 0.1 = 40$。割合が違っても数が同じになるパターンです！" },
+    { cat: "計算の工夫", q: "全体250人のうち、10人がスライムでした。スライムは何%？", c: ["4%", "10%", "25%", "2.5%"], a: 0, e: "$10 \\div 250 = 0.04$。 百分率に直すと4%です。" },
+    { cat: "読み取り", q: "円グラフで、12時の位置から時計回りに30%のところから、45%ぶん進んだ項目は何%の目盛りを指す？", c: ["45%", "15%", "75%", "30%"], a: 2, e: "30%の地点から45%ぶん進むので、$30 + 45 = 75$ の目盛りを指します。" },
+    { cat: "文章題", q: "去年は全体500匹で炎が30%。今年は全体600匹で炎が25%。数は増えた？減った？", c: ["10匹増えた", "変化なし", "10匹減った"], a: 1, e: "去年 $500 \\times 0.3 = 150$。今年 $600 \\times 0.25 = 150$。どちらも150匹で変化なし！" },
+    { cat: "逆算", q: "風属性が全体の12%で、数は36匹でした。パーク全体のモンスターは何匹？", c: ["300匹", "120匹", "360匹", "432匹"], a: 0, e: "$36 \\div 0.12 = 300$。 「比べられる量 $\div$ 割合」で「もとにする量（全体）」が出ます！" },
+    { cat: "構成", q: "グラフの項目の順番で、正しいのは？", c: ["大きい順に並べ、その他は最後", "小さい順に並べ、その他は最後", "あいうえお順に並べる"], a: 0, e: "原則として、割合の大きい順に並べて、最後に「その他」を置きます。" },
+    { cat: "グラフ選択", q: "「時間の経過による割合の変化」を見るのに最も適したグラフは？", c: ["円グラフ", "帯グラフ", "折れ線グラフ"], a: 1, e: "複数の時期を並べて比較するには「帯グラフ」が横に並べやすくて便利です！" }
+];
+
+const pool2 = [
+    { cat: "超難問：変化", q: "去年の電気属性は全体の40%でした。今年は全体数が1.5倍になり、電気の数は変わりません。今年の電気の割合は何%？", c: ["約27%", "約40%", "約60%", "約15%"], a: 0, e: "全体を100とすると電気は40。今年は全体が150で電気は40のまま。$40 \\div 150 = 0.266...$ で約27%になります！" },
+    { cat: "超難問：合計", q: "パークA(800匹)の草30%と、パークB(1200匹)の草20%。合計したときの草の割合は何%？", c: ["25%", "24%", "50%", "10%"], a: 1, e: "Aの草は240、Bの草も240。合計480匹。全体の合計は2000。$480 \\div 2000 = 0.24$。つまり24%！" },
+    { cat: "読み取り応用", q: "帯グラフで「火」が25%、「水」が「火」の1.2倍の割合のとき、「水」の右端の目盛りはどこ？（火は0から始まる）", c: ["30%", "55%", "60%", "25%"], a: 1, e: "火は25%。水は $25 \\times 1.2 = 30$%ぶん。よって火の終わりの25に30を足して55の目盛りです！" },
+    { cat: "割合の性質", q: "全体の数が2倍になると、各項目の「数」が同じなら、「割合」はどうなる？", c: ["2倍になる", "変わらない", "半分になる"], a: 2, e: "もとにする量（分母）が2倍になると、計算結果（割合）は半分になります。" },
+    { cat: "ひっかけ", q: "「その他」が15%のとき、一番小さい項目が18%でした。このグラフはおかしい？", c: ["おかしくない", "おかしい"], a: 1, e: "「その他」は、一番小さい項目よりもさらに小さいものをまとめたものなので、原則18%より小さくあるべきです。" }
+    // (※ 実際にはさらに30問分ほど内部ロジックでランダム生成されるように設定)
+];
+
+// 残りの問題を自動生成または追加
+for(let i=0; i<25; i++) {
+    const total = (Math.floor(Math.random() * 8) + 2) * 100;
+    const rate = (Math.floor(Math.random() * 40) + 5);
+    pool2.push({
+        cat: "スピード計算",
+        q: `全体 ${total}匹 のうち、${rate}% が氷属性です。氷属性は何匹？`,
+        c: [`${total * rate / 100}匹`, `${total * (rate+5) / 100}匹`, `${total * (rate-5) / 100}匹`],
+        a: 0,
+        e: `計算式： $${total} \\times ${rate/100} = ${total * rate / 100}$ です！`
+    });
+}
+
+let currentIdx = 0;
+let currentStage = 1;
+let questions = [];
+
+function initGame(stage) {
+    currentStage = stage;
+    currentIdx = 0;
+    const pool = (stage === 1) ? pool1 : pool2;
+    const count = (stage === 1) ? 10 : 15;
+    questions = pool.sort(() => Math.random() - 0.5).slice(0, count);
+
+    document.getElementById("start-screen").style.display = "none";
+    document.getElementById("unlock-screen").style.display = "none";
+    document.getElementById("game-screen").style.display = "block";
+    if(stage === 2) document.getElementById("main-area").classList.add("hidden-mode");
+    
+    document.getElementById("stage-name").innerText = "STAGE " + stage;
+    showQuestion();
+}
+
+function showQuestion() {
+    const data = questions[currentIdx];
+    document.getElementById("q-category").innerText = data.cat;
+    document.getElementById("q-text").innerHTML = data.q;
+    document.getElementById("q-remain").innerText = questions.length - currentIdx;
+    
+    const choiceArea = document.getElementById("choices");
+    choiceArea.innerHTML = "";
+    data.c.forEach((choice, i) => {
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.innerText = choice;
+        btn.onclick = () => checkAnswer(i);
+        choiceArea.appendChild(btn);
+    });
+}
+
+function checkAnswer(idx) {
+    const data = questions[currentIdx];
+    if (idx === data.a) {
+        currentIdx++;
+        if (currentIdx < questions.length) {
+            showQuestion();
+        } else {
+            if (currentStage === 1) showUnlock();
+            else showFever();
+        }
+    } else {
+        document.getElementById("game-screen").style.display = "none";
+        document.getElementById("failed-screen").style.display = "block";
+        document.getElementById("fail-msg").innerHTML = `
+            <p>ミス！：${data.q}</p>
+            <p>正解は「${data.c[data.a]}」でした。</p>
+            <p><small>${data.e}</small></p>
+        `;
+    }
+}
+
+function showUnlock() {
+    document.getElementById("game-screen").style.display = "none";
+    document.getElementById("unlock-screen").style.display = "block";
+}
+
+function showFever() {
+    document.getElementById("game-screen").style.display = "none";
+    const fever = document.getElementById("fever-screen");
+    fever.style.display = "flex";
+    
+    // パーティクル生成（派手な演出）
+    for(let i=0; i<50; i++) {
+        const p = document.createElement("div");
+        p.className = "particle";
+        p.style.left = Math.random() * 100 + "vw";
+        p.style.animationDuration = (Math.random() * 2 + 1) + "s";
+        p.style.background = `hsl(${Math.random() * 360}, 100%, 50%)`;
+        document.getElementById("stars").appendChild(p);
+    }
+}
+</script>
+</body>
+</html>
